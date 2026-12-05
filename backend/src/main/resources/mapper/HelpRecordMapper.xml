@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.help.mapper.HelpRecordMapper">
+
+    <sql id="Joined_Columns">
+        rec.id, rec.request_id, rec.invitation_id, rec.seeker_id, rec.helper_id,
+        rec.status, rec.seeker_confirmed, rec.helper_confirmed, rec.finished_at,
+        rec.created_at, rec.updated_at,
+        hr.title AS request_title,
+        us.nickname AS seeker_nickname,
+        uh.nickname AS helper_nickname
+    </sql>
+
+    <sql id="Base_Joins">
+        FROM help_record rec
+                 INNER JOIN help_request hr ON hr.id = rec.request_id
+                 INNER JOIN sys_user us ON us.id = rec.seeker_id
+                 INNER JOIN sys_user uh ON uh.id = rec.helper_id
+    </sql>
+
+    <insert id="insert" parameterType="com.help.entity.HelpRecord"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO help_record
+        (request_id, invitation_id, seeker_id, helper_id, status,
+         seeker_confirmed, helper_confirmed, created_at, updated_at)
+        VALUES (#{requestId}, #{invitationId}, #{seekerId}, #{helperId}, #{status},
+                0, 0, NOW(), NOW())
+    </insert>
+
+    <select id="findById" resultType="com.help.entity.HelpRecord">
+        SELECT <include refid="Joined_Columns"/>
+        <include refid="Base_Joins"/>
+        WHERE rec.id = #{id}
+    </select>
+
+    <select id="findByInvitationId" resultType="com.help.entity.HelpRecord">
+        SELECT <include refid="Joined_Columns"/>
+        <include refid="Base_Joins"/>
+        WHERE rec.invitation_id = #{invitationId}
+    </select>
+
+    <select id="listByUser" resultType="com.help.entity.HelpRecord">
+        SELECT <include refid="Joined_Columns"/>
+        <include refid="Base_Joins"/>
+        WHERE (rec.seeker_id = #{userId} OR rec.helper_id = #{userId})
+        <if test="status != null and status != ''">
+            AND rec.status = #{status}
+        </if>
+        ORDER BY rec.created_at DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countByUser" resultType="long">
+        SELECT COUNT(1)
+        FROM help_record rec
+        WHERE (rec.seeker_id = #{userId} OR rec.helper_id = #{userId})
+        <if test="status != null and status != ''">
+            AND rec.status = #{status}
+        </if>
+    </select>
+
+    <update id="updateConfirmation">
+        UPDATE help_record
+        SET seeker_confirmed = #{seekerConfirmed},
+            helper_confirmed = #{helperConfirmed},
+            status           = #{status},
+            finished_at      = #{finishedAt,jdbcType=TIMESTAMP},
+            updated_at       = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(1) FROM help_record
+    </select>
+
+    <select id="countCompletedByUser" resultType="long">
+        SELECT COUNT(1)
+        FROM help_record
+        WHERE status = 'COMPLETED'
+          AND (seeker_id = #{userId} OR helper_id = #{userId})
+    </select>
+</mapper>

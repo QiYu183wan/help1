@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.help.mapper.InvitationMapper">
+
+    <sql id="Joined_Columns">
+        i.id, i.request_id, i.inviter_id, i.invitee_id, i.message, i.proposed_time,
+        i.status, i.reject_reason, i.created_at, i.updated_at,
+        hr.title AS request_title, hr.request_type AS request_type,
+        ui.nickname AS inviter_nickname, ui.avatar_url AS inviter_avatar_url,
+        ue.nickname AS invitee_nickname
+    </sql>
+
+    <sql id="Base_Joins">
+        FROM invitation i
+                 INNER JOIN help_request hr ON hr.id = i.request_id
+                 INNER JOIN sys_user ui ON ui.id = i.inviter_id
+                 INNER JOIN sys_user ue ON ue.id = i.invitee_id
+    </sql>
+
+    <insert id="insert" parameterType="com.help.entity.Invitation"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO invitation
+        (request_id, inviter_id, invitee_id, message, proposed_time, status, created_at, updated_at)
+        VALUES (#{requestId}, #{inviterId}, #{inviteeId},
+                #{message,jdbcType=VARCHAR}, #{proposedTime,jdbcType=TIMESTAMP},
+                #{status}, NOW(), NOW())
+    </insert>
+
+    <select id="findById" resultType="com.help.entity.Invitation">
+        SELECT <include refid="Joined_Columns"/>
+        <include refid="Base_Joins"/>
+        WHERE i.id = #{id}
+    </select>
+
+    <select id="countPendingByRequestAndInviter" resultType="int">
+        SELECT COUNT(1)
+        FROM invitation
+        WHERE request_id = #{requestId}
+          AND inviter_id = #{inviterId}
+          AND status = 'PENDING'
+    </select>
+
+    <select id="listReceived" resultType="com.help.entity.Invitation">
+        SELECT <include refid="Joined_Columns"/>
+        <include refid="Base_Joins"/>
+        WHERE i.invitee_id = #{userId}
+        <if test="status != null and status != ''">
+            AND i.status = #{status}
+        </if>
+        ORDER BY i.created_at DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countReceived" resultType="long">
+        SELECT COUNT(1)
+        FROM invitation i
+        WHERE i.invitee_id = #{userId}
+        <if test="status != null and status != ''">
+            AND i.status = #{status}
+        </if>
+    </select>
+
+    <select id="listSent" resultType="com.help.entity.Invitation">
+        SELECT <include refid="Joined_Columns"/>
+        <include refid="Base_Joins"/>
+        WHERE i.inviter_id = #{userId}
+        <if test="status != null and status != ''">
+            AND i.status = #{status}
+        </if>
+        ORDER BY i.created_at DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countSent" resultType="long">
+        SELECT COUNT(1)
+        FROM invitation i
+        WHERE i.inviter_id = #{userId}
+        <if test="status != null and status != ''">
+            AND i.status = #{status}
+        </if>
+    </select>
+
+    <update id="updateStatus">
+        UPDATE invitation
+        SET status        = #{status},
+            reject_reason = #{rejectReason,jdbcType=VARCHAR},
+            updated_at    = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <update id="rejectPendingByRequest">
+        UPDATE invitation
+        SET status        = 'REJECTED',
+            reject_reason = #{reason},
+            updated_at    = NOW()
+        WHERE request_id = #{requestId}
+          AND status = 'PENDING'
+        <if test="excludeId != null">
+            AND id &lt;&gt; #{excludeId}
+        </if>
+    </update>
+
+    <select id="countPendingByRequest" resultType="int">
+        SELECT COUNT(1) FROM invitation WHERE request_id = #{requestId} AND status = 'PENDING'
+    </select>
+
+    <select id="findByRequestId" resultType="com.help.entity.Invitation">
+        SELECT <include refid="Joined_Columns"/>
+        <include refid="Base_Joins"/>
+        WHERE i.request_id = #{requestId}
+        ORDER BY i.created_at DESC
+    </select>
+</mapper>

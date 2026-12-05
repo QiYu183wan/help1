@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.help.mapper.SkillCategoryMapper">
+
+    <select id="findAllEnabled" resultType="com.help.entity.SkillCategory">
+        SELECT id, code, name, description, status, sort_order, created_at, updated_at
+        FROM skill_category
+        WHERE status = 'ENABLED'
+        ORDER BY sort_order, id
+    </select>
+
+    <select id="findAll" resultType="com.help.entity.SkillCategory">
+        SELECT id, code, name, description, status, sort_order, created_at, updated_at
+        FROM skill_category
+        ORDER BY sort_order, id
+    </select>
+
+    <select id="findById" resultType="com.help.entity.SkillCategory">
+        SELECT id, code, name, description, status, sort_order, created_at, updated_at
+        FROM skill_category
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.help.entity.SkillCategory"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO skill_category (code, name, description, status, sort_order, created_at, updated_at)
+        VALUES (#{code}, #{name}, #{description,jdbcType=VARCHAR}, #{status}, #{sortOrder}, NOW(), NOW())
+    </insert>
+
+    <update id="update" parameterType="com.help.entity.SkillCategory">
+        UPDATE skill_category
+        SET name        = #{name},
+            description = #{description,jdbcType=VARCHAR},
+            status      = #{status},
+            sort_order  = #{sortOrder},
+            updated_at  = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="countByCodeExcludingId" resultType="int">
+        SELECT COUNT(1) FROM skill_category WHERE code = #{code} AND id &lt;&gt; #{excludeId}
+    </select>
+
+    <select id="countByNameExcludingId" resultType="int">
+        SELECT COUNT(1) FROM skill_category WHERE name = #{name} AND id &lt;&gt; #{excludeId}
+    </select>
+</mapper>

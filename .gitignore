@@ -1,0 +1,21 @@
+# 构建产物
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# 本地环境与密钥
+.env
+!.env.example
+frontend/.env
+!frontend/.env.example
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# 日志与系统文件
+*.log
+Thumbs.db
+.DS_Store

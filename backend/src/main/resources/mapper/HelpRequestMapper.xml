@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.help.mapper.HelpRequestMapper">
+
+    <sql id="Joined_Columns">
+        hr.id, hr.user_id, hr.title, hr.description, hr.request_type, hr.category_id,
+        hr.tags, hr.duration_minutes, hr.service_mode, hr.region_id, hr.available_time_desc,
+        hr.available_weekday, hr.available_start_time, hr.available_end_time, hr.status,
+        hr.view_count, hr.deleted, hr.created_at, hr.updated_at,
+        sc.name AS category_name, r.name AS region_name,
+        u.nickname AS owner_nickname, u.avatar_url AS owner_avatar_url
+    </sql>
+
+    <sql id="Search_Conditions">
+        hr.deleted = 0
+        <if test="visibleOnly">
+            AND hr.status NOT IN ('CANCELLED', 'HIDDEN')
+        </if>
+        <if test="status != null and status != ''">
+            AND hr.status = #{status}
+        </if>
+        <if test="requestType != null and requestType != ''">
+            AND hr.request_type = #{requestType}
+        </if>
+        <if test="categoryId != null">
+            AND hr.category_id = #{categoryId}
+        </if>
+        <if test="regionId != null">
+            AND hr.region_id = #{regionId}
+        </if>
+        <if test="serviceMode != null and serviceMode != ''">
+            AND hr.service_mode = #{serviceMode}
+        </if>
+        <if test="ownerId != null">
+            AND hr.user_id = #{ownerId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (hr.title LIKE CONCAT('%', #{keyword}, '%')
+                 OR hr.description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </sql>
+
+    <insert id="insert" parameterType="com.help.entity.HelpRequest"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO help_request
+        (user_id, title, description, request_type, category_id, tags, duration_minutes,
+         service_mode, region_id, available_time_desc, available_weekday, available_start_time,
+         available_end_time, status, view_count, deleted, created_at, updated_at)
+        VALUES (#{userId}, #{title}, #{description}, #{requestType}, #{categoryId},
+                #{tags,jdbcType=VARCHAR}, #{durationMinutes}, #{serviceMode}, #{regionId},
+                #{availableTimeDesc,jdbcType=VARCHAR}, #{availableWeekday,jdbcType=INTEGER},
+                #{availableStartTime,jdbcType=TIME}, #{availableEndTime,jdbcType=TIME},
+                #{status}, 0, 0, NOW(), NOW())
+    </insert>
+
+    <update id="update" parameterType="com.help.entity.HelpRequest">
+        UPDATE help_request
+        SET title               = #{title},
+            description         = #{description},
+            request_type        = #{requestType},
+            category_id         = #{categoryId},
+            tags                = #{tags,jdbcType=VARCHAR},
+            duration_minutes    = #{durationMinutes},
+            service_mode        = #{serviceMode},
+            region_id           = #{regionId},
+            available_time_desc = #{availableTimeDesc,jdbcType=VARCHAR},
+            available_weekday   = #{availableWeekday,jdbcType=INTEGER},
+            available_start_time = #{availableStartTime,jdbcType=TIME},
+            available_end_time  = #{availableEndTime,jdbcType=TIME},
+            updated_at          = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="findById" resultType="com.help.entity.HelpRequest">
+        SELECT <include refid="Joined_Columns"/>
+        FROM help_request hr
+                 INNER JOIN skill_category sc ON sc.id = hr.category_id
+                 INNER JOIN region r ON r.id = hr.region_id
+                 INNER JOIN sys_user u ON u.id = hr.user_id
+        WHERE hr.id = #{id}
+    </select>
+
+    <select id="findStatusById" resultType="com.help.entity.HelpRequest">
+        SELECT id, user_id, status, deleted
+        FROM help_request
+        WHERE id = #{id}
+    </select>
+
+    <update id="incrementViewCount">
+        UPDATE help_request
+        SET view_count = view_count + 1
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE help_request
+        SET status = #{status}, updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="search" resultType="com.help.entity.HelpRequest">
+        SELECT <include refid="Joined_Columns"/>
+        FROM help_request hr
+                 INNER JOIN skill_category sc ON sc.id = hr.category_id
+                 INNER JOIN region r ON r.id = hr.region_id
+                 INNER JOIN sys_user u ON u.id = hr.user_id
+        <where>
+            <include refid="Search_Conditions"/>
+        </where>
+        <choose>
+            <when test="sort == 'hot'">ORDER BY hr.view_count DESC, hr.created_at DESC</when>
+            <otherwise>ORDER BY hr.created_at DESC</otherwise>
+        </choose>
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countSearch" resultType="long">
+        SELECT COUNT(1)
+        FROM help_request hr
+        <where>
+            <include refid="Search_Conditions"/>
+        </where>
+    </select>
+
+    <select id="findMatchable" resultType="com.help.entity.HelpRequest">
+        SELECT <include refid="Joined_Columns"/>
+        FROM help_request hr
+                 INNER JOIN skill_category sc ON sc.id = hr.category_id
+                 INNER JOIN region r ON r.id = hr.region_id
+                 INNER JOIN sys_user u ON u.id = hr.user_id
+        WHERE hr.deleted = 0
+          AND hr.status IN ('PENDING_MATCH', 'INVITING')
+          AND hr.user_id &lt;&gt; #{excludeUserId}
+        ORDER BY hr.created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(1) FROM help_request WHERE deleted = 0
+    </select>
+
+    <select id="countByStatus" resultType="long">
+        SELECT COUNT(1) FROM help_request WHERE deleted = 0 AND status = #{status}
+    </select>
+
+    <select id="countGroupByStatus" resultType="java.util.Map">
+        SELECT status AS k, COUNT(1) AS v
+        FROM help_request
+        WHERE deleted = 0
+        GROUP BY status
+    </select>
+
+    <select id="countGroupByType" resultType="java.util.Map">
+        SELECT request_type AS k, COUNT(1) AS v
+        FROM help_request
+        WHERE deleted = 0
+        GROUP BY request_type
+    </select>
+
+    <select id="countCompletedByUser" resultType="long">
+        SELECT COUNT(1)
+        FROM help_request
+        WHERE deleted = 0 AND status = 'COMPLETED' AND user_id = #{userId}
+    </select>
+</mapper>

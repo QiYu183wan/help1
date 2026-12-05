@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.help.mapper.ReportMapper">
+
+    <sql id="Joined_Columns">
+        rp.id, rp.reporter_id, rp.target_type, rp.target_id, rp.reason, rp.description,
+        rp.status, rp.handler_id, rp.handle_result, rp.handled_at, rp.created_at, rp.updated_at,
+        ur.nickname AS reporter_nickname,
+        uh.nickname AS handler_nickname,
+        COALESCE(tr.title, tu.nickname) AS target_title
+    </sql>
+
+    <sql id="Base_Joins">
+        FROM report rp
+                 INNER JOIN sys_user ur ON ur.id = rp.reporter_id
+                 LEFT JOIN sys_user uh ON uh.id = rp.handler_id
+                 LEFT JOIN help_request tr ON rp.target_type = 'REQUEST' AND tr.id = rp.target_id
+                 LEFT JOIN sys_user tu ON rp.target_type = 'USER' AND tu.id = rp.target_id
+    </sql>
+
+    <insert id="insert" parameterType="com.help.entity.Report"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO report
+        (reporter_id, target_type, target_id, reason, description, status, created_at, updated_at)
+        VALUES (#{reporterId}, #{targetType}, #{targetId}, #{reason},
+                #{description,jdbcType=VARCHAR}, 'PENDING', NOW(), NOW())
+    </insert>
+
+    <select id="findById" resultType="com.help.entity.Report">
+        SELECT <include refid="Joined_Columns"/>
+        <include refid="Base_Joins"/>
+        WHERE rp.id = #{id}
+    </select>
+
+    <select id="countPendingByReporterAndTarget" resultType="int">
+        SELECT COUNT(1)
+        FROM report
+        WHERE reporter_id = #{reporterId}
+          AND target_type = #{targetType}
+          AND target_id = #{targetId}
+          AND status = 'PENDING'
+    </select>
+
+    <select id="listByReporter" resultType="com.help.entity.Report">
+        SELECT <include refid="Joined_Columns"/>
+        <include refid="Base_Joins"/>
+        WHERE rp.reporter_id = #{reporterId}
+        ORDER BY rp.created_at DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countByReporter" resultType="long">
+        SELECT COUNT(1) FROM report WHERE reporter_id = #{reporterId}
+    </select>
+
+    <select id="adminSearch" resultType="com.help.entity.Report">
+        SELECT <include refid="Joined_Columns"/>
+        <include refid="Base_Joins"/>
+        <where>
+            <if test="status != null and status != ''">
+                rp.status = #{status}
+            </if>
+        </where>
+        ORDER BY rp.created_at DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="adminCount" resultType="long">
+        SELECT COUNT(1)
+        FROM report rp
+        <where>
+            <if test="status != null and status != ''">
+                rp.status = #{status}
+            </if>
+        </where>
+    </select>
+
+    <update id="updateHandle">
+        UPDATE report
+        SET status        = #{status},
+            handler_id    = #{handlerId},
+            handle_result = #{handleResult},
+            handled_at    = #{handledAt},
+            updated_at    = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="countPending" resultType="long">
+        SELECT COUNT(1) FROM report WHERE status = 'PENDING'
+    </select>
+</mapper>
