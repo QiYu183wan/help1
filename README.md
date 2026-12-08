@@ -341,5 +341,5 @@ npm test
 - [运行与验收步骤](docs/运行与验收.md)
 - [JMeter 说明](jmeter/README.md)
 - [Prometheus 说明](prometheus/README.md)
-- 系统截图：`docs/screenshots/`（17 张，实际运行页面与 Prometheus Targets）
+- 系统截图：`docs/screenshots/`（19 张，实际运行页面与 Prometheus Targets）
 - 数据库脚本：[01_schema.sql](sql/01_schema.sql)、[02_init_data.sql](sql/02_init_data.sql)
